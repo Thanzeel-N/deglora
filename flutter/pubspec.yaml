@@ -1,0 +1,82 @@
+name: fieldwork_app
+description: De'glora Cosmed healthcare professional portal
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  flutter_web_plugins:
+    sdk: flutter
+
+  # Networking
+  dio: ^5.7.0
+  web_socket_channel: ^3.0.0
+  
+  # State Management
+  flutter_riverpod: ^3.3.1
+
+  # Navigation
+  go_router: ^17.2.1
+
+  # Secure Storage
+  flutter_secure_storage: ^10.0.0
+
+  # Location
+  geolocator: ^14.0.2
+  permission_handler: ^12.0.1
+
+  # Background service (keeps location tracking alive when app is backgrounded/killed on Android)
+  flutter_background_service: ^5.0.5
+
+  # Notifications
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+
+  # Device Info & Battery
+  device_info_plus: ^12.4.0
+  battery_plus: ^7.0.0
+
+  # Image & File Picking
+  image_picker: ^1.1.2
+  gal: ^3.0.1
+  file_picker: ^11.0.2
+
+  # Maps
+  flutter_map: ^8.3.0
+  latlong2: ^0.9.1
+
+  # PDF (web view)
+  url_launcher: ^6.3.0
+
+  # Keep image compatible with archive 4.0.9 selected by this Flutter SDK.
+  image: 4.8.0
+
+  # PDF Generation & Printing
+  pdf: ^3.11.1
+  printing: ^5.13.2
+
+  # Utils
+  intl: ^0.20.2
+  cached_network_image: ^3.4.1
+  shimmer: ^3.0.0
+  connectivity_plus: ^6.1.0
+  shared_preferences: ^2.3.2
+  sqflite: ^2.4.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/deglora-logo.webp
+    - assets/fonts/Roboto-Regular.ttf
+    - assets/fonts/Roboto-Medium.ttf
