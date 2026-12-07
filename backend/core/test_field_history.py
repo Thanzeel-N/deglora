@@ -309,7 +309,9 @@ class FieldHistoryTests(TestCase):
         self.assertEqual(len(self.client.get('/api/expense-claims/', {'status': 'all'}).data), 3)
         self.assertEqual(len(self.client.get('/api/expense-claims/', {'status': 'pending'}).data), 2)
         self.assertEqual(len(self.client.get('/api/expense-claims/', {'month': 10, 'year': 2026}).data), 2)
-        for params in [{'status': 'invalid'}, {'month': 13}, {'year': 'bad'}]:
+        self.assertEqual(len(self.client.get('/api/expense-claims/', {'date': '2026-10-02'}).data), 1)
+        self.assertEqual(len(self.client.get('/api/expense-claims/', {'date_from': '2026-10-01', 'date_to': '2026-10-31'}).data), 2)
+        for params in [{'status': 'invalid'}, {'month': 13}, {'year': 'bad'}, {'date': 'bad-date'}, {'category_id': 'bad'}]:
             self.assertEqual(self.client.get('/api/expense-claims/', params).status_code, 400)
 
     def test_remove_prescribing_keeps_product_and_allows_readding(self):

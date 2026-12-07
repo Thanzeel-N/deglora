@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/punch_service.dart'; // DashboardService lives here
 import '../../services/supervisor_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -69,30 +70,33 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       appBar: AppBar(title: const Text('Owner Dashboard')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _greetingCard(user?.displayName ?? ''),
-                  const SizedBox(height: 16),
-                  if (_stats != null) _statsGrid(),
-                  const SizedBox(height: 16),
-                  _sectionHeader('Quick Actions'),
-                  const SizedBox(height: 10),
-                  _actionsGrid(context),
-                  const SizedBox(height: 16),
-                  _sectionHeader('Team (${_staff.length})'),
-                  const SizedBox(height: 10),
-                  ..._staff
-                      .take(5)
-                      .map((s) => _staffTile(s as Map<String, dynamic>)),
-                  if (_staff.length > 5)
-                    TextButton(
-                      onPressed: () => context.push('/supervisor'),
-                      child: const Text('View all staff'),
-                    ),
-                ],
+          : AppPageContent(
+              maxWidth: 1000,
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _greetingCard(user?.displayName ?? ''),
+                    const SizedBox(height: 16),
+                    if (_stats != null) _statsGrid(),
+                    const SizedBox(height: 16),
+                    _sectionHeader('Quick Actions'),
+                    const SizedBox(height: 10),
+                    _actionsGrid(context),
+                    const SizedBox(height: 16),
+                    _sectionHeader('Team (${_staff.length})'),
+                    const SizedBox(height: 10),
+                    ..._staff
+                        .take(5)
+                        .map((s) => _staffTile(s as Map<String, dynamic>)),
+                    if (_staff.length > 5)
+                      TextButton(
+                        onPressed: () => context.push('/supervisor'),
+                        child: const Text('View all staff'),
+                      ),
+                  ],
+                ),
               ),
             ),
     );
@@ -122,38 +126,49 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       ('Visits Today', (_stats!['total_visits'] ?? 0).toString()),
       ('Overdue', (_stats!['overdue_doctors'] ?? 0).toString()),
     ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.8,
-      children: items
-          .map((i) => Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 4)
-                    ]),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(i.$2,
-                          style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary)),
-                      Text(i.$1,
-                          style: const TextStyle(
-                              fontSize: 11, color: AppColors.textSecondary)),
-                    ]),
-              ))
-          .toList(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 700 ? 4 : 2;
+        return GridView.count(
+          crossAxisCount: cols,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: constraints.maxWidth >= 700 ? 1.65 : 1.7,
+          children: items
+              .map((i) => Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 4)
+                        ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(i.$2,
+                                style: const TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary)),
+                          ),
+                          Text(i.$1,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11, color: AppColors.textSecondary)),
+                        ]),
+                  ))
+              .toList(),
+        );
+      },
     );
   }
 
@@ -165,41 +180,51 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen> {
       ('Expenses', Icons.receipt_long_outlined, '/expenses'),
       ('Salary', Icons.payments_outlined, '/salary'),
     ];
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 1.0,
-      children: actions
-          .map((a) => GestureDetector(
-                onTap: () => context.push(a.$3),
-                child: Container(
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 4)
-                      ]),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(a.$2, color: AppColors.primary, size: 26),
-                      const SizedBox(height: 6),
-                      Text(a.$1,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.text)),
-                    ],
-                  ),
-                ),
-              ))
-          .toList(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 700
+            ? 5
+            : (constraints.maxWidth >= 380 ? 3 : 2);
+        return GridView.count(
+          crossAxisCount: cols,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          childAspectRatio: constraints.maxWidth >= 700 ? 1.15 : 1.05,
+          children: actions
+              .map((a) => GestureDetector(
+                    onTap: () => context.push(a.$3),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 4)
+                          ]),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(a.$2, color: AppColors.primary, size: 26),
+                          const SizedBox(height: 6),
+                          Text(a.$1,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.text)),
+                        ],
+                      ),
+                    ),
+                  ))
+              .toList(),
+        );
+      },
     );
   }
 

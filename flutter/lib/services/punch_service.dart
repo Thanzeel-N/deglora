@@ -11,7 +11,10 @@ class DashboardService {
 
   Future<Map<String, dynamic>?> stats() async {
     final response = await _dio.get('/dashboard-stats/');
-    return response.data as Map<String, dynamic>?;
+    final data = response.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return null;
   }
 }
 

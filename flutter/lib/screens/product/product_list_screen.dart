@@ -11,6 +11,7 @@ import '../../services/product_service.dart';
 import '../../utils/product_priority_helper.dart';
 import '../../utils/download_helper.dart';
 import '../../utils/visual_aids.dart';
+import '../../widgets/app_page_content.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({super.key});
@@ -138,7 +139,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               onPressed: () => setState(() => _showFilters = !_showFilters)),
         ],
       ),
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(children: [
         PageFilterPanel(
             expanded: _showFilters,
             child: Container(
@@ -248,6 +251,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                     ),
         ),
       ]),
+      ),
     );
   }
 }

@@ -10,6 +10,7 @@ import '../../services/product_service.dart';
 import '../../utils/helpers.dart';
 import '../../utils/download_helper.dart';
 import '../../utils/visual_aids.dart';
+import '../../widgets/app_page_content.dart';
 
 // ─── Full-screen zoomable visual aid viewer ──────────────────────────────────────────
 
@@ -276,11 +277,13 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               ]
             : null,
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
             // â”€â”€ Visual Aids section â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             if (aids.isNotEmpty) ...[
               Wrap(
@@ -525,6 +528,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

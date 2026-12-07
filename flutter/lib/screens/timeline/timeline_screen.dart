@@ -12,6 +12,7 @@ import '../../utils/helpers.dart';
 import '../../utils/location_utils.dart';
 import '../../widgets/timeline_activity_card.dart';
 import '../../widgets/pulsing_location_marker.dart';
+import '../../widgets/app_page_content.dart';
 // Fix (Issue 1b): import the shared tile user-agent constant.
 import '../map/live_map_screen.dart' show kTileUserAgent;
 
@@ -383,7 +384,9 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
             ),
         ],
       ),
-      body: Column(
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(
         children: [
           // ─── Date Navigation ───
           Container(
@@ -489,6 +492,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                       ),
           ),
         ],
+      ),
       ),
     );
   }

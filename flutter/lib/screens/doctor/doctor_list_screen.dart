@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/doctor_service.dart';
 import '../../services/offline_cache_service.dart';
 import '../../services/supervisor_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class DoctorListScreen extends ConsumerStatefulWidget {
   const DoctorListScreen({super.key});
@@ -601,7 +602,9 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
                         setState(() => _showFilters = !_showFilters)),
               ],
       ),
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(children: [
         PageFilterPanel(
             expanded: _showFilters,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -849,6 +852,7 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
                     ),
         ),
       ]),
+      ),
     );
   }
 

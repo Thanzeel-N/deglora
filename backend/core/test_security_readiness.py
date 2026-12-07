@@ -202,3 +202,28 @@ class ProductionSecurityReadinessTests(TestCase):
             self.assertEqual(prod_settings.ALLOWED_HOSTS, ['deglora.thanzeel.site'])
             self.assertEqual(prod_settings.CSRF_TRUSTED_ORIGINS, ['https://deglora.thanzeel.site'])
             self.assertEqual(prod_settings.LOGGING['handlers']['console']['formatter'], 'json')
+
+    def test_owner_can_update_all_supervisor_permission_flags(self):
+        self.client.force_authenticate(self.owner)
+        resp = self.client.patch(
+            f'/api/staff/{self.sup_a.id}/update/',
+            {
+                'sup_can_view_salary': True,
+                'sup_can_view_bank_account': True,
+                'sup_can_view_attendance': False,
+                'sup_can_view_expenses': False,
+                'sup_can_edit_profile': True,
+                'sup_can_view_samples': True,
+                'sup_can_approve_samples': False,
+            },
+            format='json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.sup_a.refresh_from_db()
+        self.assertTrue(self.sup_a.sup_can_view_salary)
+        self.assertTrue(self.sup_a.sup_can_view_bank_account)
+        self.assertFalse(self.sup_a.sup_can_view_attendance)
+        self.assertFalse(self.sup_a.sup_can_view_expenses)
+        self.assertTrue(self.sup_a.sup_can_edit_profile)
+        self.assertTrue(self.sup_a.sup_can_view_samples)
+        self.assertFalse(self.sup_a.sup_can_approve_samples)

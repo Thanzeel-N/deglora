@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:printing/printing.dart';
 import '../../services/doctor_service.dart';
 import '../../services/supervisor_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class OverdueDoctorsScreen extends ConsumerStatefulWidget {
   const OverdueDoctorsScreen({super.key});
@@ -201,26 +202,31 @@ class _OverdueDoctorsScreenState extends ConsumerState<OverdueDoctorsScreen> {
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
-      body: Column(
-        children: [
-          if (authState.isOwner) _buildFilterDropdown(),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.error_outline,
-                              size: 48, color: AppColors.danger),
-                          const SizedBox(height: 12),
-                          const Text('Failed to load overdue doctors'),
-                          const SizedBox(height: 12),
-                          ElevatedButton(onPressed: _load, child: const Text('Retry')),
-                        ]),
-                      )
-                    : _buildBody(),
-          ),
-        ],
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(
+          children: [
+            if (authState.isOwner) _buildFilterDropdown(),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.error_outline,
+                                size: 48, color: AppColors.danger),
+                            const SizedBox(height: 12),
+                            const Text('Failed to load overdue doctors'),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                                onPressed: _load, child: const Text('Retry')),
+                          ]),
+                        )
+                      : _buildBody(),
+            ),
+          ],
+        ),
       ),
     );
   }

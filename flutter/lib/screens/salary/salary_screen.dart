@@ -1,4 +1,5 @@
 import '../../widgets/page_filters.dart';
+import '../../widgets/app_page_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
@@ -137,37 +138,40 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: Column(children: [
-                // ── Month Navigator ──────────────────────────────────
-                PageFilterPanel(
-                    expanded: _showFilters,
-                    child: MonthNavigator(
-                      month: _month,
-                      year: _year,
-                      onChanged: _setMonth,
-                    )),
-                Container(height: 1, color: AppColors.border),
+          : AppPageContent(
+              maxWidth: 880,
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: Column(children: [
+                  // ── Month Navigator ──────────────────────────────────
+                  PageFilterPanel(
+                      expanded: _showFilters,
+                      child: MonthNavigator(
+                        month: _month,
+                        year: _year,
+                        onChanged: _setMonth,
+                      )),
+                  Container(height: 1, color: AppColors.border),
 
-                // ── Content ──────────────────────────────────────────
-                Expanded(
-                  child: _salaries.isEmpty
-                      ? const Center(
-                          child: Text('No salary records this month',
-                              style: TextStyle(color: AppColors.textSecondary)))
-                      : ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            ..._salaries.map((s) {
-                              final sal = s as Map<String, dynamic>;
-                              return _salaryTile(sal, isOwner);
-                            }),
-                            const SizedBox(height: 80),
-                          ],
-                        ),
-                ),
-              ]),
+                  // ── Content ──────────────────────────────────────────
+                  Expanded(
+                    child: _salaries.isEmpty
+                        ? const Center(
+                            child: Text('No salary records this month',
+                                style: TextStyle(color: AppColors.textSecondary)))
+                        : ListView(
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              ..._salaries.map((s) {
+                                final sal = s as Map<String, dynamic>;
+                                return _salaryTile(sal, isOwner);
+                              }),
+                              const SizedBox(height: 80),
+                            ],
+                          ),
+                  ),
+                ]),
+              ),
             ),
     );
   }
@@ -267,17 +271,22 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
 
         // Net salary
         Row(children: [
-          const Text('Net Salary',
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text)),
-          const Spacer(),
-          Text('₹$netSalary',
-              style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary)),
+          const Expanded(
+            child: Text('Net Salary',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text)),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text('₹$netSalary',
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary)),
+          ),
         ]),
 
         // Finalize button for owner
@@ -306,16 +315,21 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   Widget _detailRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(children: [
-        Text(label,
-            style:
-                const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        const Spacer(),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Text(label,
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text)),
+        ),
       ]),
     );
   }

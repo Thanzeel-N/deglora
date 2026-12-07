@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/app_page_content.dart';
 
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -29,16 +30,19 @@ class MoreScreen extends ConsumerWidget {
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
-      body: ListView(
-        children: [
-          for (final (icon, label, path) in destinations)
-            ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go(path),
-            ),
-        ],
+      body: AppPageContent(
+        maxWidth: 800,
+        child: ListView(
+          children: [
+            for (final (icon, label, path) in destinations)
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go(path),
+              ),
+          ],
+        ),
       ),
     );
   }

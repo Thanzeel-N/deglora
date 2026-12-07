@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/visit_constants.dart';
 import '../../services/visit_service.dart';
 import '../../widgets/previous_doctor_visits.dart';
+import '../../widgets/app_page_content.dart';
 
 import 'visit_edit_screen.dart';
 
@@ -62,7 +63,10 @@ class _VisitDetailScreenState extends State<VisitDetailScreen> {
             ),
         ],
       ),
-      body: _buildBody(),
+      body: AppPageContent(
+        maxWidth: 880,
+        child: _buildBody(),
+      ),
     );
   }
 

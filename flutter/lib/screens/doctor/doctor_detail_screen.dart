@@ -16,6 +16,7 @@ import '../../services/supervisor_service.dart';
 import '../../services/product_service.dart';
 import '../../utils/helpers.dart';
 import '../../widgets/offline_banner.dart';
+import '../../widgets/app_page_content.dart';
 import '../../utils/product_priority_helper.dart';
 import '../../utils/download_helper.dart';
 import '../../utils/visual_aids.dart';
@@ -446,209 +447,416 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
         });
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.grayLight,
         appBar: AppBar(
           title: const Text('Doctor detail'),
           actions: [
             IconButton(
               tooltip: 'Schedule Visit',
               icon: const Icon(Icons.calendar_month_outlined),
-              onPressed: () => context.push('/schedule-visit?doctorId=${widget.id}'),
+              onPressed: () =>
+                  context.push('/schedule-visit?doctorId=${widget.id}'),
             ),
-            if (_data?['can_edit'] != false) IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => context
-                  .push('/doctor-form?id=${widget.id}')
-                  .then((_) => _load()),
-            ),
-            if (_data?['can_edit'] != false) IconButton(
-              icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-              onPressed: () async {
-                if (!await confirmRemoval(context, title: 'Delete doctor?',
-                    message: 'Delete "${_data?['name'] ?? 'this doctor'}" and its associated records? This cannot be undone.',
-                    actionLabel: 'Delete')) return;
-                try {
-                  await _service.delete(widget.id);
-                  if (context.mounted) context.pop();
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Could not delete doctor. Please retry.')));
-                  }
-                }
-              },
-            ),
-          ],
-        ),
-        body: OfflineBanner(
-          child: Column(children: [
-          // â”€â”€ Doctor profile header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(children: [
-              const CircleAvatar(
-                  radius: 26,
-                  backgroundColor: AppColors.primaryLight,
-                  child: Icon(Icons.person, size: 26, color: AppColors.primary)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text('Dr. ${_data!['name']}',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
-                  if (_data!['can_edit'] == false)
-                    const Text('Shared doctor · previous records are read-only',
-                        style: TextStyle(fontSize: 11, color: Colors.blueGrey)),
-                  if (_data!['specialization'] != null)
-                    Text(_data!['specialization'],
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.grey)),
-                  if ((_data!['is_active'] as bool?) == false)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.pause_circle_outline, size: 12, color: Colors.orange[900]),
-                        const SizedBox(width: 4),
-                        Text('Deactivated (Resigned / Break)',
-                            style: TextStyle(
-                                color: Colors.orange[900],
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold)),
-                      ]),
-                    ),
-                  if (_checkinTime != null)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(20)),
-                      child: const Row(mainAxisSize: MainAxisSize.min,
-                          children: [
-                        Icon(Icons.timer, size: 12, color: Colors.blue),
-                        SizedBox(width: 4),
-                        Text('Checked in',
-                            style: TextStyle(
-                                color: Colors.blue,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold)),
-                      ]),
-                    ),
-                ]),
+            if (_data?['can_edit'] != false)
+              IconButton(
+                tooltip: 'Edit Doctor',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => context
+                    .push('/doctor-form?id=${widget.id}')
+                    .then((_) => _load()),
               ),
-              if ((_data?['activation_options'] as List? ?? []).isNotEmpty) IconButton(
-                icon: Icon(
-                  (_data!['is_active'] as bool?) == false ? Icons.play_circle_outline : Icons.pause_circle_outline,
-                  color: (_data!['is_active'] as bool?) == false ? Colors.green[700] : Colors.orange[800],
-                ),
-                tooltip: (_data!['is_active'] as bool?) == false ? 'Reactivate Doctor' : 'Deactivate Doctor',
-                onPressed: _updatingStatus ? null : () async {
-                  setState(() => _updatingStatus = true);
+            if (_data?['can_edit'] != false)
+              IconButton(
+                tooltip: 'Delete Doctor',
+                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                onPressed: () async {
+                  if (!await confirmRemoval(
+                    context,
+                    title: 'Delete doctor?',
+                    message:
+                        'Delete "${_data?['name'] ?? 'this doctor'}" and its associated records? This cannot be undone.',
+                    actionLabel: 'Delete',
+                  )) return;
                   try {
-                    final selection = await selectDoctorStatus(context,
-                      doctorName: _data!['name'] as String? ?? '',
-                      options: (_data!['activation_options'] as List).cast<Map<String, dynamic>>(),
-                      activate: _data!['is_active'] == false);
-                    if (selection == null || !mounted) return;
-                    await _service.setActiveForStaff(widget.id, selection.staffIds, selection.isActive);
-                    await _load();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Doctor status updated for selected staff.')),
-                      );
-                    }
+                    await _service.delete(widget.id);
+                    if (context.mounted) context.pop();
                   } catch (_) {
-                    if (mounted) {
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Failed to update doctor status.')),
+                        const SnackBar(
+                          content: Text('Could not delete doctor. Please retry.'),
+                        ),
                       );
                     }
-                  } finally {
-                    if (mounted) setState(() => _updatingStatus = false);
                   }
                 },
               ),
-            ]),
-          ),
-          // â”€â”€ Pill tab row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final tabs = [
-                _pillTab('products', Icons.medication_outlined, 'Products',
-                    badge: ((_data!['preferred_products'] ?? []) as List).length),
-                _pillTab('visit_log', Icons.summarize_outlined, 'Visit Log', badge: _visits.length),
-                _pillTab('sample', Icons.card_giftcard_outlined, 'Sample', badge: _samples.length + _givenSamples.length),
-                _pillTab('prescribing', Icons.assignment_outlined, 'Prescribing'),
-              ];
-              if (constraints.maxWidth < 520) {
-                return Column(children: [
-                  Row(children: [tabs[0], const SizedBox(width: 8), tabs[1]]),
-                  const SizedBox(height: 8),
-                  Row(children: [tabs[2], const SizedBox(width: 8), tabs[3]]),
-                ]);
-              }
-              return Row(children: [for (var i = 0; i < tabs.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8), tabs[i],
-              ]]);
-            }),
-          ),
-          Container(height: 1, color: AppColors.border),
-          // â”€â”€ Tab content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-          Expanded(
-            child: _tab == 'prescribing'
-                ? PrescribingScreen(key: ValueKey('${widget.id}:${widget.staffId}'),
-                    doctorId: widget.id, staffId: widget.staffId, embedded: true,
-                    allowCreate: widget.staffId == null || widget.staffId == ref.read(authProvider).user?.id)
-                : RefreshIndicator(
-              onRefresh: () async {
-                await _load();
-                await _loadHistory();
-                await _loadSamples();
-              },
-              child: switch (_tab) {
-                'visit_log' => _buildVisitLog(),
-                'sample'    => _buildSamples(),
-                // Older APIs already allow product edits for accessible doctors.
-                _           => _buildProducts(_data?['can_edit_products'] != false),
-              },
+          ],
+        ),
+        body: OfflineBanner(
+          child: AppPageContent(
+            maxWidth: 960,
+            child: Column(
+              children: [
+                _buildHeroHeaderCard(),
+                Expanded(
+                  child: _tab == 'prescribing'
+                      ? PrescribingScreen(
+                          key: ValueKey('${widget.id}:${widget.staffId}'),
+                          doctorId: widget.id,
+                          staffId: widget.staffId,
+                          embedded: true,
+                          allowCreate: widget.staffId == null ||
+                              widget.staffId == ref.read(authProvider).user?.id,
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () async {
+                            await _load();
+                            await _loadHistory();
+                            await _loadSamples();
+                          },
+                          child: switch (_tab) {
+                            'visit_log' => _buildVisitLog(),
+                            'sample' => _buildSamples(),
+                            // Older APIs already allow product edits for accessible doctors.
+                            _ => _buildProducts(
+                                _data?['can_edit_products'] != false),
+                          },
+                        ),
+                ),
+              ],
             ),
           ),
-        ]),
+        ),
       ),
-    ),
     );
   }
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  // Pill tab widget
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  Widget _buildHeroHeaderCard() {
+    final name = (_data!['name'] as String? ?? '').trim();
+    final initials = _initials(name);
+    final isActive = (_data!['is_active'] as bool?) != false;
+    final spec = (_data!['specialization'] as String?)?.trim() ?? '';
+    final hospital = (_data!['hospital_name'] as String?)?.trim() ?? '';
+    final subtitleParts = <String>[
+      if (spec.isNotEmpty) spec,
+      if (hospital.isNotEmpty) hospital,
+    ];
+    final prodCount = ((_data!['preferred_products'] ?? []) as List).length;
+    final sampleCount = _samples.length + _givenSamples.length;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final headerCard = Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: wide ? BorderRadius.circular(16) : null,
+            border: wide
+                ? Border.all(color: AppColors.border)
+                : const Border(bottom: BorderSide(color: AppColors.border)),
+            boxShadow: wide
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          clipBehavior: wide ? Clip.antiAlias : Clip.none,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                    wide ? 20 : 16, wide ? 18 : 14, wide ? 14 : 10, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: wide ? 54 : 46,
+                      height: wide ? 54 : 46,
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: Center(
+                        child: initials.isNotEmpty
+                            ? Text(
+                                initials,
+                                style: TextStyle(
+                                  fontSize: wide ? 18 : 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Icon(Icons.person,
+                                size: 24, color: AppColors.primary),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Dr. $name',
+                                style: TextStyle(
+                                  fontSize: wide ? 18 : 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isActive
+                                      ? AppColors.success.withValues(alpha: 0.12)
+                                      : Colors.orange.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  isActive ? 'Active' : 'Deactivated',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: isActive
+                                        ? const Color(0xFF059669)
+                                        : Colors.orange[900],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (subtitleParts.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitleParts.join(' • '),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                          if (_data!['can_edit'] == false) ...[
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Shared doctor · previous records are read-only',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.blueGrey,
+                              ),
+                            ),
+                          ],
+                          if (_checkinTime != null) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.timer,
+                                      size: 12, color: Colors.blue),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Checked in',
+                                    style: TextStyle(
+                                      color: Colors.blue,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if ((_data?['activation_options'] as List? ?? []).isNotEmpty)
+                      IconButton(
+                        icon: Icon(
+                          !isActive
+                              ? Icons.play_circle_outline
+                              : Icons.pause_circle_outline,
+                          color: !isActive
+                              ? Colors.green[700]
+                              : Colors.orange[800],
+                        ),
+                        tooltip: !isActive
+                            ? 'Reactivate Doctor'
+                            : 'Deactivate Doctor',
+                        onPressed: _updatingStatus
+                            ? null
+                            : () async {
+                                setState(() => _updatingStatus = true);
+                                try {
+                                  final selection = await selectDoctorStatus(
+                                    context,
+                                    doctorName:
+                                        _data!['name'] as String? ?? '',
+                                    options: (_data!['activation_options']
+                                            as List)
+                                        .cast<Map<String, dynamic>>(),
+                                    activate: _data!['is_active'] == false,
+                                  );
+                                  if (selection == null || !context.mounted) return;
+                                  await _service.setActiveForStaff(
+                                    widget.id,
+                                    selection.staffIds,
+                                    selection.isActive,
+                                  );
+                                  await _load();
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'Doctor status updated for selected staff.'),
+                                      ),
+                                    );
+                                  }
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'Failed to update doctor status.'),
+                                      ),
+                                    );
+                                  }
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _updatingStatus = false);
+                                  }
+                                }
+                              },
+                      ),
+                  ],
+                ),
+              ),
+              // Single-row underline tab bar
+              Container(
+                decoration: BoxDecoration(
+                  color: wide ? const Color(0xFFFAF7F8) : Colors.white,
+                  border:
+                      const Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: LayoutBuilder(
+                  builder: (ctx, tabConstraints) {
+                    final compactTab = tabConstraints.maxWidth < 520;
+                    return Row(
+                      children: [
+                        _underlineTab(
+                          'products',
+                          Icons.medication_outlined,
+                          'Products',
+                          badge: prodCount,
+                          compact: compactTab,
+                        ),
+                        _underlineTab(
+                          'visit_log',
+                          Icons.summarize_outlined,
+                          'Visit Log',
+                          badge: _visits.length,
+                          compact: compactTab,
+                        ),
+                        _underlineTab(
+                          'sample',
+                          Icons.card_giftcard_outlined,
+                          'Sample',
+                          badge: sampleCount,
+                          compact: compactTab,
+                        ),
+                        _underlineTab(
+                          'prescribing',
+                          Icons.assignment_outlined,
+                          'Prescribing',
+                          compact: compactTab,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+
+        if (wide) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: headerCard,
+          );
+        }
+        return headerCard;
+      },
+    );
+  }
+
   // ── Stat bubble helper ─────────────────────────────────────────────────────
   Widget _statBubble(
       IconData icon, String value, String label, Color color) {
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 24, color: color),
-      const SizedBox(height: 6),
-      Text(value, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
-      const SizedBox(height: 4),
-      Text(label.replaceAll('\n', ' '), textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-    ]);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.grayLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800, color: color)),
+        ),
+        const SizedBox(height: 2),
+        Text(label.replaceAll('\n', ' '),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+      ]),
+    );
   }
 
-  Widget _pillTab(String key, IconData icon, String label, {int badge = 0}) {
+  Widget _underlineTab(
+    String key,
+    IconData icon,
+    String label, {
+    int badge = 0,
+    required bool compact,
+  }) {
     final active = _tab == key;
     return Expanded(
-      child: GestureDetector(
+      child: InkWell(
         onTap: () {
           setState(() => _tab = key);
           if (key == 'visit_log' && !_historyLoaded) {
@@ -657,49 +865,132 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
             _loadSamples();
           }
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+              horizontal: compact ? 4 : 10, vertical: compact ? 8 : 12),
           decoration: BoxDecoration(
-            color: active ? AppColors.primary : AppColors.grayLight,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 13, color: active ? Colors.white : AppColors.gray),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : AppColors.text)),
-            ),
-            if (badge > 0) ...[
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                    color: active
-                        ? Colors.white.withValues(alpha: 0.3)
-                        : AppColors.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10)),
-                child: Text('$badge',
-                    style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: active ? Colors.white : AppColors.primary)),
+            border: Border(
+              bottom: BorderSide(
+                color: active ? AppColors.primary : Colors.transparent,
+                width: 2.5,
               ),
-            ],
-          ]),
+            ),
+          ),
+          child: compact
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          icon,
+                          size: 16,
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        if (badge > 0)
+                          Positioned(
+                            right: -12,
+                            top: -5,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? AppColors.primary
+                                    : AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$badge',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: active
+                                      ? Colors.white
+                                      : AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w500,
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 15,
+                      color: active
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w600,
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (badge > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? AppColors.primary
+                              : AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$badge',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: active ? Colors.white : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
         ),
       ),
     );
   }
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ───────────────────────────────────────────────────────────────────────────
   // Tab: Products
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ───────────────────────────────────────────────────────────────────────────
   Widget _buildProducts(bool canEditProducts) {
     final rawProds = ((_data!['preferred_products'] ?? []) as List);
     final prods = ProductPriorityHelper.sortDoctorProducts(_localProductOrder, rawProds);
@@ -725,16 +1016,12 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
         // ── Stats card ────────────────────────────────────────────────────
         if (_visits.isNotEmpty)
           Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 4)
-              ],
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
             ),
             child: LayoutBuilder(builder: (context, constraints) {
               final stacked = constraints.maxWidth < 280 || MediaQuery.textScalerOf(context).scale(12) > 18;
@@ -743,55 +1030,73 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
                 _statBubble(Icons.help_outline, '$samplesAskedVisits', 'Samples asked', const Color(0xFF7C3AED)),
                 _statBubble(Icons.card_giftcard_outlined, '$samplesGivenVisits', 'Samples given', const Color(0xFF059669)),
               ];
-              return Wrap(spacing: 12, runSpacing: 16, children: [
+              return Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final card in cards) SizedBox(
-                  width: stacked ? constraints.maxWidth : (constraints.maxWidth - 24) / 3,
+                  width: stacked ? constraints.maxWidth : (constraints.maxWidth - 16) / 3,
                   child: card),
               ]);
             }),
           ),
 
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Expanded(child: Text('Preferred Products',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (prods.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _showReorderBottomSheet(prods),
-                  icon: const Icon(Icons.sort_rounded, size: 16),
-                  label: const Text('Arrange'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  ),
-                ),
-              const SizedBox(width: 8),
-              if (canEditProducts) TextButton.icon(
-                onPressed: _loadingProducts || _savingProducts ? null : _showAddProductPicker,
-                icon: const Icon(Icons.add, size: 16),
-                label: Text(_loadingProducts ? 'Loading...' : 'Add'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
+              const Text('Preferred Products',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (prods.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => _showReorderBottomSheet(prods),
+                      icon: const Icon(Icons.sort_rounded, size: 16),
+                      label: const Text('Arrange'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.border),
+                        backgroundColor: Colors.white,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  if (prods.isNotEmpty && canEditProducts)
+                    const SizedBox(width: 8),
+                  if (canEditProducts)
+                    ElevatedButton.icon(
+                      onPressed: _loadingProducts || _savingProducts ? null : _showAddProductPicker,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(_loadingProducts ? 'Loading...' : 'Add'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
-        ]),
-        const SizedBox(height: 6),
+        ),
         if (prods.isEmpty)
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Colors.white,
-              border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
-              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: const Text('No preferred products added',
-                style: TextStyle(color: Colors.grey)),
+                style: TextStyle(color: AppColors.textSecondary)),
           )
         else
           ...prods.map((p) {
@@ -807,16 +1112,17 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 4,
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 6,
                       offset: const Offset(0, 2))
                 ],
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () {
                   final allProds = prods
                       .map((e) => e as Map<String, dynamic>)
@@ -830,7 +1136,7 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
                     // Leading image / icon
                     _getProductThumbUrl(p) != null
                         ? ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             child: CachedNetworkImage(
                                 imageUrl: _getProductThumbUrl(p)!,
                                 width: 52, height: 52, fit: BoxFit.cover,
@@ -838,14 +1144,14 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
                                     width: 52, height: 52,
                                     decoration: BoxDecoration(
                                         color: AppColors.primaryLight,
-                                        borderRadius: BorderRadius.circular(8)),
+                                        borderRadius: BorderRadius.circular(10)),
                                     child: const Icon(Icons.broken_image,
                                         color: AppColors.primary, size: 24))))
                         : Container(
                             width: 52, height: 52,
                             decoration: BoxDecoration(
                                 color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(8)),
+                                borderRadius: BorderRadius.circular(10)),
                             child: const Icon(Icons.medical_services,
                                 color: AppColors.primary)),
                     const SizedBox(width: 12),
@@ -853,29 +1159,43 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p['name'] ?? '',
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.text)),
-                        const SizedBox(height: 4),
-                        if (p['visual_aid_url'] != null || (p['visual_aids'] as List?)?.isNotEmpty == true)
-                          const Row(children: [
-                            Icon(Icons.visibility, size: 12, color: AppColors.primary),
-                            SizedBox(width: 4),
-                            Text('Visual Aid available',
-                                style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.w500)),
-                          ]),
-                        if (p['mrp'] != null) ...[
-                          const SizedBox(height: 3),
-                          Row(children: [
-                            const Icon(Icons.currency_rupee, size: 11, color: AppColors.grayMedium),
-                            Text('MRP: ${p['mrp']}',
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
-                          ]),
-                        ],
-                        if (addedLabel.isNotEmpty) ...[  
-                          const SizedBox(height: 3),
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (p['visual_aid_url'] != null || (p['visual_aids'] as List?)?.isNotEmpty == true)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.visibility, size: 11, color: AppColors.primary),
+                                    SizedBox(width: 4),
+                                    Text('Visual Aid',
+                                        style: TextStyle(color: AppColors.primary, fontSize: 10, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                              ),
+                            if (p['mrp'] != null)
+                              Text('MRP ₹${p['mrp']}',
+                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                        if (addedLabel.isNotEmpty) ...[
+                          const SizedBox(height: 4),
                           Row(children: [
                             const Icon(Icons.calendar_today, size: 11, color: AppColors.grayMedium),
                             const SizedBox(width: 4),
-                            Text(addedLabel,
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                            Flexible(
+                              child: Text(addedLabel,
+                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                            ),
                           ]),
                         ],
                       ]),
@@ -1065,21 +1385,18 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 4)
-              ],
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(children: [
               Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                    color: AppColors.primaryLight, shape: BoxShape.circle),
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(11)),
                 child: const Icon(Icons.medical_services_outlined,
-                    color: AppColors.primary, size: 18),
+                    color: AppColors.primary, size: 19),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1146,21 +1463,18 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 4)
-                ],
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(children: [
                 Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFFE0F2FE), shape: BoxShape.circle),
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2FE),
+                      borderRadius: BorderRadius.circular(11)),
                   child: const Icon(Icons.check_circle_outline,
-                      color: Color(0xFF0284C7), size: 18),
+                      color: Color(0xFF0284C7), size: 19),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1219,21 +1533,18 @@ class _DoctorDetailScreenState extends ConsumerState<DoctorDetailScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 4)
-                ],
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(children: [
                 Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFFCFFAFE), shape: BoxShape.circle),
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFCFFAFE),
+                      borderRadius: BorderRadius.circular(11)),
                   child: const Icon(Icons.card_giftcard,
-                      color: Color(0xFF0891B2), size: 18),
+                      color: Color(0xFF0891B2), size: 19),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

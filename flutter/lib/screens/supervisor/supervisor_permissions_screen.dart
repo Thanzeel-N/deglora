@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../services/supervisor_service.dart';
 
@@ -23,6 +25,7 @@ class _SupervisorPermissionsScreenState
 
   bool _loading = true;
   bool _saving = false;
+  String? _loadError;
 
   bool _canViewSalary = false;
   bool _canViewBankAccount = false;
@@ -39,7 +42,17 @@ class _SupervisorPermissionsScreenState
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (widget.staffId <= 0) {
+      setState(() {
+        _loading = false;
+        _loadError = 'Select a supervisor first to manage permissions.';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
       final data = await _service.getStaffById(widget.staffId);
       if (mounted) {
@@ -54,15 +67,26 @@ class _SupervisorPermissionsScreenState
           _loading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _loading = false);
-        _snack('Failed to load permissions');
+        setState(() {
+          _loading = false;
+          _loadError = _extractError(e, 'Failed to load permissions.');
+        });
       }
     }
   }
 
+  String _extractError(Object e, String fallback) {
+    if (e is DioException && e.response?.data is Map) {
+      final detail = (e.response!.data as Map)['detail'];
+      if (detail is String && detail.trim().isNotEmpty) return detail;
+    }
+    return fallback;
+  }
+
   Future<void> _save() async {
+    if (widget.staffId <= 0) return;
     setState(() => _saving = true);
     try {
       await _service.updateSupervisorPermissions(widget.staffId, {
@@ -76,10 +100,16 @@ class _SupervisorPermissionsScreenState
       });
       if (mounted) {
         _snack('Permissions saved.');
-        Navigator.pop(context);
+        if (context.canPop()) {
+          context.pop(true);
+        } else if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        }
       }
-    } catch (_) {
-      if (mounted) _snack('Failed to save permissions');
+    } catch (e) {
+      if (mounted) {
+        _snack(_extractError(e, 'Failed to save permissions.'));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -103,9 +133,42 @@ class _SupervisorPermissionsScreenState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            size: 42, color: AppColors.danger),
+                        const SizedBox(height: 12),
+                        Text(
+                          _loadError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 14, color: AppColors.text),
+                        ),
+                        if (widget.staffId > 0) ...[
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _load,
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Header description
@@ -239,6 +302,8 @@ class _SupervisorPermissionsScreenState
                 ],
               ),
             ),
+                  ),
+                ),
     );
   }
 }

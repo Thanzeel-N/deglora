@@ -15,6 +15,7 @@ import '../../providers/auth_provider.dart';
 import '../../utils/helpers.dart';
 import '../../utils/api_error.dart';
 import '../../core/network/api_client.dart';
+import '../../widgets/app_page_content.dart';
 
 class StaffVisitReportScreen extends ConsumerStatefulWidget {
   final int staffId;
@@ -1014,7 +1015,9 @@ class _StaffVisitReportScreenState
           ),
         ],
       ),
-      body: Column(
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(
         children: [
           // ── Date Navigator ──────────────────────────────────────────
 
@@ -1144,6 +1147,7 @@ class _StaffVisitReportScreenState
                   ),
           ),
         ],
+      ),
       ),
     );
   }

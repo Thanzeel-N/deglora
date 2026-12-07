@@ -24,7 +24,6 @@ import '../screens/punch/punch_screen.dart';
 import '../screens/punch/close_day_screen.dart';
 import '../screens/supervisor/supervisor_dashboard_screen.dart';
 import '../screens/supervisor/owner_timeline_screen.dart';
-import '../screens/supervisor/supervisor_access_screen.dart';
 import '../screens/supervisor/create_staff_screen.dart';
 import '../screens/supervisor/owner_dashboard_screen.dart';
 import '../screens/supervisor/supervisor_permissions_screen.dart';
@@ -156,7 +155,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           builder: (_, __) => const OwnerDashboardScreen()),
       GoRoute(
           path: '/supervisor-access',
-          builder: (_, __) => const SupervisorAccessScreen()),
+          redirect: (_, __) => '/supervisor'),
       GoRoute(
           path: '/create-staff',
           builder: (_, s) => CreateStaffScreen(

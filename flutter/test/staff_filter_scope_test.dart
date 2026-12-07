@@ -182,15 +182,21 @@ void main() {
       expect(find.byType(Switch), findsNothing);
       await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(find.byType(Switch), findsNothing);
       await tester.tap(find.text('All pending'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply Filters'));
+      await tester.pumpAndSettle();
+      expect(
+        calls.lastWhere((c) => c.path == '/expense-claims/').queryParameters,
+        {'status': 'pending'},
+      );
+      await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('All expenses'));
       await tester.pumpAndSettle();
-      expectMonthly();
-      await tester.tap(find.byTooltip('Hide filters'));
+      await tester.tap(find.text('Apply Filters'));
       await tester.pumpAndSettle();
-      expect(find.byType(Switch), findsNothing);
       expectMonthly();
     },
   );

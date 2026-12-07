@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('All pending'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Hide filters'));
+      await tester.tap(find.text('Apply Filters'));
       await tester.pumpAndSettle();
     }
   }
@@ -156,23 +156,84 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('All expenses'));
     await tester.pumpAndSettle();
-    final all = requests.lastWhere((r) => r.path == '/expense-claims/');
-    expect(all.queryParameters['month'], DateTime.now().month);
     expect(find.byType(MonthNavigator), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('All dates'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthNavigator), findsNothing);
+    await tester.tap(find.text('Apply Filters'));
     await tester.pumpAndSettle();
     expect(
       requests.lastWhere((r) => r.path == '/expense-claims/').queryParameters,
       isEmpty,
     );
-    expect(find.byType(MonthNavigator), findsNothing);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MonthNavigator), findsOneWidget);
+    await tester.tap(find.text('Apply Filters'));
     await tester.pumpAndSettle();
     final history = requests.lastWhere((r) => r.path == '/expense-claims/');
     expect(history.queryParameters['month'], DateTime.now().month);
     expect(history.queryParameters['year'], DateTime.now().year);
     expect(history.queryParameters.containsKey('status'), isFalse);
-    expect(find.byType(MonthNavigator), findsOneWidget);
+  });
+
+  testWidgets('expense modal filters by date range, category, status, and staff',
+      (tester) async {
+    claims = [
+      {
+        ..._claim(1, '2026-12-03'),
+        'staff': 10,
+        'staff_name': 'Riya Shah',
+        'status': 'pending',
+        'items': [
+          {'category': 5, 'category_name': 'Travel'}
+        ],
+      },
+      {
+        ..._claim(2, '2026-12-04'),
+        'staff': 11,
+        'staff_name': 'Arjun Mehta',
+        'status': 'approved',
+        'items': [
+          {'category': 6, 'category_name': 'Lodging'}
+        ],
+      },
+    ];
+    await showExpenses(tester);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All expenses'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Date range'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('All categories'), 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('All categories'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Travel').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('All staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riya Shah').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pending').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply Filters'));
+    await tester.pumpAndSettle();
+
+    final req = requests.lastWhere((r) => r.path == '/expense-claims/');
+    expect(req.queryParameters['category_id'], 5);
+    expect(req.queryParameters['staff_id'], 10);
+    expect(req.queryParameters.containsKey('date'), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('failed first load shows retry instead of a false empty state', (

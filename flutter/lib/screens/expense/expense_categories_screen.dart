@@ -3,6 +3,7 @@ import '../../widgets/confirm_removal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../services/expense_service.dart';
+import '../../widgets/app_page_content.dart';
 
 const _calcTypes = [
   {'value': 'fixed',     'label': 'Fixed Amount', 'icon': Icons.attach_money,    'desc': 'e.g. Food ₹200/day'},
@@ -204,74 +205,80 @@ class _ExpenseCategoriesScreenState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _categories.isEmpty
-              ? const Center(
-                  child: Text('No categories yet',
-                      style: TextStyle(color: AppColors.textSecondary)))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _categories.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final c = _categories[i] as Map<String, dynamic>;
-                    final calcType = c['calculation_type'] as String? ?? 'fixed';
-                    final rate = c['rate'];
-                    final maxAmt = c['max_amount'];
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Row(children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: const BoxDecoration(
-                              color: AppColors.primaryLight,
-                              shape: BoxShape.circle),
-                          child: const Icon(Icons.label_outline,
-                              color: AppColors.primary, size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(c['name'] as String? ?? '',
-                                    style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.text)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _calcLabel(calcType) +
-                                      (calcType != 'receipt' && rate != null
-                                          ? '  •  ₹$rate${calcType == 'per_km' ? '/km' : calcType == 'per_visit' ? '/visit' : ''}'
-                                          : '') +
-                                      (maxAmt != null && maxAmt.toString() != '0' && maxAmt.toString() != '0.00'
-                                          ? '  •  max ₹$maxAmt'
-                                          : ''),
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.textSecondary),
-                                ),
-                              ]),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.edit_outlined,
-                              color: AppColors.primary, size: 20),
-                          onPressed: () => _openForm(existing: c),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: AppColors.danger, size: 20),
-                          onPressed: () => _delete(c['id'] as int),
-                        ),
-                      ]),
-                    );
-                  },
-                ),
+          : AppPageContent(
+              maxWidth: 880,
+              child: _categories.isEmpty
+                  ? const Center(
+                      child: Text('No categories yet',
+                          style: TextStyle(color: AppColors.textSecondary)))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _categories.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final c = _categories[i] as Map<String, dynamic>;
+                        final calcType =
+                            c['calculation_type'] as String? ?? 'fixed';
+                        final rate = c['rate'];
+                        final maxAmt = c['max_amount'];
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Row(children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  shape: BoxShape.circle),
+                              child: const Icon(Icons.label_outline,
+                                  color: AppColors.primary, size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(c['name'] as String? ?? '',
+                                        style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.text)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _calcLabel(calcType) +
+                                          (calcType != 'receipt' && rate != null
+                                              ? '  •  ₹$rate${calcType == 'per_km' ? '/km' : calcType == 'per_visit' ? '/visit' : ''}'
+                                              : '') +
+                                          (maxAmt != null &&
+                                                  maxAmt.toString() != '0' &&
+                                                  maxAmt.toString() != '0.00'
+                                              ? '  •  max ₹$maxAmt'
+                                              : ''),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary),
+                                    ),
+                                  ]),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined,
+                                  color: AppColors.primary, size: 20),
+                              onPressed: () => _openForm(existing: c),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  color: AppColors.danger, size: 20),
+                              onPressed: () => _delete(c['id'] as int),
+                            ),
+                          ]),
+                        );
+                      },
+                    ),
+            ),
     );
   }
 }

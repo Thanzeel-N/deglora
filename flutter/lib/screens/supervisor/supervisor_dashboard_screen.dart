@@ -414,8 +414,8 @@ class _StaffTile extends StatelessWidget {
               ]),
             ]),
           ),
-          // Permissions button (owner only)
-          if (isOwner)
+          // Permissions button (owner viewing a supervisor only)
+          if (isOwner && isSupervisor)
             IconButton(
               onPressed: onPermissions,
               icon: const Icon(Icons.settings_outlined,

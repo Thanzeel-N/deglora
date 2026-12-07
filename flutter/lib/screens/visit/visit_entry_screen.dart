@@ -14,6 +14,7 @@ import '../../utils/location_utils.dart';
 import '../../utils/image.dart';
 import '../../widgets/offline_banner.dart';
 import '../../services/supervisor_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class VisitEntryScreen extends ConsumerStatefulWidget {
   final int? doctorId;
@@ -347,8 +348,10 @@ class _VisitEntryScreenState extends ConsumerState<VisitEntryScreen> {
       body: OfflineBanner(
         child: _initializing
             ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+            : AppPageContent(
+                maxWidth: 840,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
                     // ── Section 1: Doctor & Product ──
@@ -695,6 +698,7 @@ class _VisitEntryScreenState extends ConsumerState<VisitEntryScreen> {
                       height: MediaQuery.of(context).padding.bottom + 120,
                     ),
                   ],
+                ),
                 ),
               ),
       ),

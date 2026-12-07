@@ -12,6 +12,7 @@ import '../../utils/helpers.dart';
 import '../../utils/location_utils.dart';
 import '../../widgets/timeline_activity_card.dart';
 import '../../widgets/pulsing_location_marker.dart';
+import '../../widgets/app_page_content.dart';
 // Fix (Issue 1b): import the shared tile user-agent constant.
 import '../map/live_map_screen.dart' show kTileUserAgent;
 
@@ -531,7 +532,9 @@ class _OwnerTimelineScreenState extends State<OwnerTimelineScreen> {
       ),
       body: _loadingStaff
           ? const Center(child: CircularProgressIndicator())
-          : Column(children: [
+          : AppPageContent(
+              maxWidth: 960,
+              child: Column(children: [
               // ── Staff picker field ──────────────────────────────────
               PageFilterPanel(
                   expanded: _showFilters,
@@ -680,6 +683,7 @@ class _OwnerTimelineScreenState extends State<OwnerTimelineScreen> {
                               ),
               ),
             ]),
+            ),
     );
   }
 

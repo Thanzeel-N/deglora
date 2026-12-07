@@ -7,6 +7,7 @@ import '../../services/attendance_service.dart';
 import '../../services/auth_service.dart';
 import '../../utils/helpers.dart';
 import '../../utils/reports_pdf.dart';
+import '../../widgets/app_page_content.dart';
 import 'leave_requests_screen.dart';
 
 const _months = [
@@ -1603,7 +1604,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               onPressed: _loadOwnerDaily),
         ],
       ),
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(children: [
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -2082,6 +2085,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 ),
         ),
       ]),
+      ),
     );
   }
 
@@ -2688,9 +2692,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadMonthly,
-              child: Column(children: [
+          : AppPageContent(
+              maxWidth: 960,
+              child: RefreshIndicator(
+                onRefresh: _loadMonthly,
+                child: Column(children: [
                 // ── Month Navigator ────────────────────────────────
                 Container(
                   padding:
@@ -2793,6 +2799,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ),
                 ),
               ]),
+            ),
             ),
     );
   }

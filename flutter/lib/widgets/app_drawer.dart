@@ -21,12 +21,6 @@ class AppDrawer extends ConsumerWidget {
 
     if (isOwner || isSup) {
       items.add({
-        'label': 'Supervisor Access',
-        'icon': Icons.admin_panel_settings_outlined,
-        'color': const Color(0xFFD97706),
-        'path': '/supervisor-access'
-      });
-      items.add({
         'label': 'Live Map',
         'icon': Icons.location_on,
         'color': const Color(0xFF2563EB),

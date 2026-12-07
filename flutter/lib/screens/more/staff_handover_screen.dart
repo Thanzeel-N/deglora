@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/field_history_service.dart';
 import '../../utils/api_error.dart';
+import '../../widgets/app_page_content.dart';
 
 class StaffHandoverScreen extends ConsumerStatefulWidget {
   final int? recipientId;
@@ -171,7 +172,9 @@ class _StaffHandoverScreenState extends ConsumerState<StaffHandoverScreen> {
               icon: const Icon(Icons.person_add_alt),
               label: const Text('Grant access'))
           : null,
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 880,
+        child: Column(children: [
         const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
@@ -244,6 +247,7 @@ class _StaffHandoverScreenState extends ConsumerState<StaffHandoverScreen> {
                             child: const Text('Load more')),
                     ]))),
       ]),
+      ),
     );
   }
 }

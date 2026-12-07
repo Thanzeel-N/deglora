@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../services/hospital_service.dart';
 import '../../services/product_service.dart';
 import '../../utils/helpers.dart';
+import '../../widgets/app_page_content.dart';
 
 class HospitalDetailScreen extends StatefulWidget {
   final int id;
@@ -249,7 +250,9 @@ class _HospitalDetailScreenState extends State<HospitalDetailScreen> {
           ),
         ],
       ),
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(children: [
                   if (_loading) const LinearProgressIndicator(),
                   // ── Info card header ───────────────────────────────────
                   Container(
@@ -298,6 +301,7 @@ class _HospitalDetailScreenState extends State<HospitalDetailScreen> {
                     ),
                   ),
                 ]),
+      ),
     );
   }
 

@@ -16,6 +16,8 @@ class UserModel {
   final bool supCanViewAttendance;
   final bool supCanViewExpenses;
   final bool supCanEditProfile;
+  final bool supCanViewSamples;
+  final bool supCanApproveSamples;
 
   const UserModel({
     required this.id,
@@ -35,6 +37,8 @@ class UserModel {
     this.supCanViewAttendance = true,
     this.supCanViewExpenses = true,
     this.supCanEditProfile = false,
+    this.supCanViewSamples = false,
+    this.supCanApproveSamples = true,
   });
 
   bool get isOwner => role == 'owner';
@@ -67,6 +71,8 @@ class UserModel {
       supCanViewAttendance: json['sup_can_view_attendance'] as bool? ?? true,
       supCanViewExpenses: json['sup_can_view_expenses'] as bool? ?? true,
       supCanEditProfile: json['sup_can_edit_profile'] as bool? ?? false,
+      supCanViewSamples: json['sup_can_view_samples'] as bool? ?? false,
+      supCanApproveSamples: json['sup_can_approve_samples'] as bool? ?? true,
     );
   }
 
@@ -88,6 +94,8 @@ class UserModel {
         'sup_can_view_attendance': supCanViewAttendance,
         'sup_can_view_expenses': supCanViewExpenses,
         'sup_can_edit_profile': supCanEditProfile,
+        'sup_can_view_samples': supCanViewSamples,
+        'sup_can_approve_samples': supCanApproveSamples,
       };
 
   UserModel copyWith({
@@ -108,6 +116,8 @@ class UserModel {
     bool? supCanViewAttendance,
     bool? supCanViewExpenses,
     bool? supCanEditProfile,
+    bool? supCanViewSamples,
+    bool? supCanApproveSamples,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -127,6 +137,8 @@ class UserModel {
       supCanViewAttendance: supCanViewAttendance ?? this.supCanViewAttendance,
       supCanViewExpenses: supCanViewExpenses ?? this.supCanViewExpenses,
       supCanEditProfile: supCanEditProfile ?? this.supCanEditProfile,
+      supCanViewSamples: supCanViewSamples ?? this.supCanViewSamples,
+      supCanApproveSamples: supCanApproveSamples ?? this.supCanApproveSamples,
     );
   }
 }

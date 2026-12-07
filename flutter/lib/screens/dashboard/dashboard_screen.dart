@@ -19,6 +19,7 @@ import '../../utils/helpers.dart';
 import '../../utils/location_utils.dart';
 import '../../widgets/offline_banner.dart';
 import '../../widgets/visit_log_modal.dart';
+import '../../widgets/app_page_content.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -33,9 +34,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   bool _punching = false;
   bool _punchingOut = false;
   bool _statsLoading = true;
+  String? _statsError;
   List<dynamic> _scheduledVisits = [];
   Map<String, dynamic>? _stats;
   Timer? _statsTimer;
+  Timer? _statsRetryTimer;
+  int _statsLoadId = 0;
+  int _statsAutoRetries = 0;
+  int? _lastAuthUserId;
 
   final _dashboardService = DashboardService();
   final _visitService = VisitService();
@@ -51,15 +57,47 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        _lastAuthUserId = ref.read(authProvider).user?.id;
         _loadAll();
         _loadDraftCount();
         _statsTimer = Timer.periodic(
             const Duration(seconds: 60), (_) => _loadAll());
-        // Listen for connectivity changes and auto-sync drafts
+        // Listen for connectivity changes and auto-sync drafts + reload overview
         ref.listenManual(isOnlineProvider, (prev, next) {
           if (next && prev == false) {
             unawaited(ref.read(punchProvider.notifier).loadActiveSession());
             _syncOfflineDrafts();
+            _statsAutoRetries = 0;
+            unawaited(_loadAll());
+          }
+        });
+        // Reload stats when user identity arrives or switches account
+        ref.listenManual<int?>(authProvider.select((a) => a.user?.id),
+            (prev, next) {
+          if (next == null) {
+            _lastAuthUserId = null;
+            _statsRetryTimer?.cancel();
+            if (mounted) {
+              setState(() {
+                _stats = null;
+                _statsError = null;
+                _statsLoading = false;
+              });
+            }
+            return;
+          }
+          if (next != _lastAuthUserId) {
+            _lastAuthUserId = next;
+            _statsAutoRetries = 0;
+            _statsRetryTimer?.cancel();
+            if (mounted) {
+              setState(() {
+                _stats = null;
+                _statsError = null;
+                _statsLoading = true;
+              });
+            }
+            unawaited(_loadAll());
           }
         });
       }
@@ -86,6 +124,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _statsTimer?.cancel();
+    _statsRetryTimer?.cancel();
     super.dispose();
   }
 
@@ -96,53 +135,106 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       // App going to background while punched in — schedule warning
       NotificationService.scheduleBackgroundPunchOutWarning();
     } else if (state == AppLifecycleState.resumed) {
-      // App came back to foreground — cancel pending warning
+      // App came back to foreground — cancel pending warning and refresh data
       NotificationService.cancelBackgroundPunchOutWarning();
       unawaited(ref.read(punchProvider.notifier).loadActiveSession());
+      _statsAutoRetries = 0;
+      unawaited(_loadAll());
     }
   }
 
-  Future<void> _loadAll() async {
+  Future<void> _pushAndRefresh(String path) async {
+    await context.push(path);
+    if (mounted) {
+      _statsAutoRetries = 0;
+      unawaited(_loadAll());
+    }
+  }
+
+  Future<void> _loadStats() async {
+    _statsRetryTimer?.cancel();
+    final loadId = ++_statsLoadId;
     if (mounted && _stats == null) {
       setState(() {
         _statsLoading = true;
-        _notificationsLoading = true;
+        _statsError = null;
       });
+    }
+
+    try {
+      final stats =
+          await _dashboardService.stats().timeout(const Duration(seconds: 15));
+      if (!mounted || loadId != _statsLoadId) return;
+      if (stats != null) {
+        _statsAutoRetries = 0;
+        setState(() {
+          _stats = stats;
+          _statsError = null;
+          _statsLoading = false;
+        });
+      } else if (_stats == null) {
+        _scheduleStatsRetryOrFail(loadId);
+      } else {
+        setState(() {
+          _statsError = null;
+          _statsLoading = false;
+        });
+      }
+    } catch (_) {
+      if (!mounted || loadId != _statsLoadId) return;
+      if (_stats == null) {
+        _scheduleStatsRetryOrFail(loadId);
+      } else {
+        // Keep displaying the last valid overview if a background refresh fails.
+        setState(() => _statsLoading = false);
+      }
+    }
+  }
+
+  void _scheduleStatsRetryOrFail(int loadId) {
+    if (!mounted || loadId != _statsLoadId) return;
+    if (_stats == null && _statsAutoRetries < 1 && ref.read(isOnlineProvider)) {
+      _statsAutoRetries++;
+      _statsRetryTimer?.cancel();
+      _statsRetryTimer = Timer(const Duration(milliseconds: 900), () {
+        if (mounted && _stats == null && loadId == _statsLoadId) {
+          unawaited(_loadStats());
+        }
+      });
+      return;
+    }
+    setState(() {
+      _statsLoading = false;
+      _statsError = "Unable to load today's overview.";
+    });
+  }
+
+  Future<void> _loadAll() async {
+    if (mounted && _notifications.isEmpty) {
+      setState(() => _notificationsLoading = true);
     }
 
     await Future.wait([
       ref
           .read(authProvider.notifier)
           .refreshUser()
-          .timeout(const Duration(seconds: 5), onTimeout: () {})
+          .timeout(const Duration(seconds: 8), onTimeout: () {})
           .catchError((_) {}),
       ref
           .read(punchProvider.notifier)
           .loadActiveSession()
-          .timeout(const Duration(seconds: 8), onTimeout: () {})
+          .timeout(const Duration(seconds: 10), onTimeout: () {})
           .catchError((_) {}),
       _visitService
           .scheduledToday()
-          .timeout(const Duration(seconds: 8), onTimeout: () => [])
+          .timeout(const Duration(seconds: 10), onTimeout: () => [])
           .then((visits) {
         if (mounted) setState(() => _scheduledVisits = visits);
       }).catchError((_) {}),
-      _dashboardService
-          .stats()
-          .timeout(const Duration(seconds: 8), onTimeout: () => null)
-          .then((stats) {
-        if (mounted) {
-          setState(() {
-            _stats = stats;
-            _statsLoading = false;
-          });
-        }
-      }).catchError((_) {
-        if (mounted) setState(() => _statsLoading = false);
-      }),
+      _loadStats(),
       _notificationService
           .list()
-          .timeout(const Duration(seconds: 8), onTimeout: () => [])
+          .timeout(const Duration(seconds: 10), onTimeout: () => [])
           .then((notifications) {
         if (mounted) {
           setState(() {
@@ -157,6 +249,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   Future<void> _onRefresh() async {
+    _statsAutoRetries = 0;
     await _loadAll();
   }
 
@@ -266,7 +359,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       key: _scaffoldKey,
       backgroundColor: AppColors.background,
       body: OfflineBanner(
-        child: RefreshIndicator(
+        child: AppPageContent(
+          maxWidth: 1080,
+          child: RefreshIndicator(
         onRefresh: _onRefresh,
         child: CustomScrollView(
           slivers: [
@@ -361,17 +456,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       punchingOut: _punchingOut,
                       onPunchIn: _handlePunchIn,
                       onPunchOut: _handlePunchOut,
-                      onLogVisit: () => showVisitLogModal(context),
+                      onLogVisit: () async {
+                        final saved = await showVisitLogModal(context);
+                        if (saved == true && mounted) {
+                          unawaited(_loadAll());
+                        }
+                      },
                     ),
                     const SizedBox(height: 16),
                   ],
 
                   // Stats
-                  if (_statsLoading) ...[  
-                    const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  if (_statsLoading && _stats == null) ...[
+                    _buildStatsLoadingSection(),
                     const SizedBox(height: 16),
                   ] else if (_stats != null) ...[
                     _buildStatsSection(isOwner, isSup, _stats!, user?.id),
+                    const SizedBox(height: 16),
+                  ] else ...[
+                    _buildStatsErrorSection(),
                     const SizedBox(height: 16),
                   ],
 
@@ -379,7 +482,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   if ((_stats?['overdue_doctors'] as int? ?? 0) > 0) ...[
                     _OverdueCard(
                       count: _stats!['overdue_doctors'] as int,
-                      onTap: () => context.push('/overdue-doctors'),
+                      onTap: () => _pushAndRefresh('/overdue-doctors'),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -389,7 +492,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     _ScheduledVisitsCard(
                       visits: _scheduledVisits,
                       isOwner: isOwner || isSup,
-                      onSchedule: () => context.push('/schedule-visit'),
+                      onSchedule: () => _pushAndRefresh('/schedule-visit'),
                       onComplete: (id) async {
                         await _visitService.completeScheduled(id);
                         _loadAll();
@@ -410,11 +513,90 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         ),
       ),
       ),
+      ),
 
       // Side drawer (mobile only; desktop uses WebSidebar in MainShell)
       drawer: isDesktop
           ? null
           : _buildDrawer(isOwner, isSup, user?.id, isExpenseEnabled),
+    );
+  }
+
+  Widget _buildStatsLoadingSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text("Today's Overview",
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text)),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatsErrorSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text("Today's Overview",
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text)),
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.refresh_rounded,
+                  color: AppColors.textSecondary, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _statsError ?? "Unable to load today's overview.",
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  _statsAutoRetries = 0;
+                  unawaited(_loadStats());
+                },
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -437,7 +619,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 bg: const Color(0xFFDBEAFE),
                 value: '${stats['present_today'] ?? '—'}',
                 label: 'Present',
-                onTap: () => context.push('/attendance')),
+                onTap: () => _pushAndRefresh('/attendance')),
             const SizedBox(width: 8),
             _StatCard(
                 icon: Icons.location_on,
@@ -446,7 +628,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 value: '${stats['active_now'] ?? '—'}',
                 label: 'Active Now',
                 onTap: isOwner
-                    ? () => context.push('/live-map')
+                    ? () => _pushAndRefresh('/live-map')
                     : null),
             const SizedBox(width: 8),
             _StatCard(
@@ -455,7 +637,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 bg: const Color(0xFFEDE9FE),
                 value: '${stats['total_visits'] ?? '—'}',
                 label: 'Visits',
-                onTap: () => context.push('/visit-report?staffId=0')),
+                onTap: () => _pushAndRefresh('/visit-report?staffId=0')),
           ]),
           const SizedBox(height: 8),
           Row(children: [
@@ -465,7 +647,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 bg: const Color(0xFFCFFAFE),
                 value: '${stats['sample_pending'] ?? '—'}',
                 label: 'Samples',
-                onTap: () => context.push('/sample-requests')),
+                onTap: () => _pushAndRefresh('/sample-requests')),
             const SizedBox(width: 8),
             _StatCard(
                 icon: Icons.group,
@@ -474,7 +656,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 value: '${stats['total_staff'] ?? '—'}',
                 label: isSup && !isOwner ? 'Team' : 'Staff',
                 onTap: isOwner
-                    ? () => context.push('/supervisor')
+                    ? () => _pushAndRefresh('/supervisor')
                     : null),
             const SizedBox(width: 8),
             _StatCard(
@@ -483,7 +665,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 bg: const Color(0xFFFEE2E2),
                 value: '${stats['overdue_doctors'] ?? '—'}',
                 label: 'Overdue',
-                onTap: () => context.push('/overdue-doctors')),
+                onTap: () => _pushAndRefresh('/overdue-doctors')),
           ]),
         ],
       );
@@ -506,7 +688,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               bg: const Color(0xFFEDE9FE),
               value: '${stats['visits_today'] ?? '—'}',
               label: 'Visits Today',
-              onTap: () => context.push('/visit-report?staffId=${myId ?? 0}')),
+              onTap: () => _pushAndRefresh('/visit-report?staffId=${myId ?? 0}')),
           const SizedBox(width: 8),
           _StatCard(
               icon: Icons.card_giftcard,
@@ -514,7 +696,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               bg: const Color(0xFFCFFAFE),
               value: '${stats['samples_pending'] ?? '—'}',
               label: 'Pending',
-              onTap: () => context.push('/sample-requests')),
+              onTap: () => _pushAndRefresh('/sample-requests')),
           const SizedBox(width: 8),
           _StatCard(
               icon: Icons.warning_amber,
@@ -522,7 +704,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               bg: const Color(0xFFFEE2E2),
               value: '${stats['overdue_doctors'] ?? '—'}',
               label: 'Overdue',
-              onTap: () => context.push('/overdue-doctors')),
+              onTap: () => _pushAndRefresh('/overdue-doctors')),
         ]),
       ],
     );
@@ -873,7 +1055,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           itemBuilder: (context, i) {
             final a = actions[i];
             return InkWell(
-              onTap: () => context.push(a['path'] as String),
+              onTap: () => _pushAndRefresh(a['path'] as String),
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
@@ -1266,13 +1448,17 @@ class _StatCard extends StatelessWidget {
                     child: Icon(icon, color: color, size: 18),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                      height: 1.1,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                        height: 1.1,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 3),

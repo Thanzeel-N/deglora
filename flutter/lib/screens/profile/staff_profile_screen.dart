@@ -1068,14 +1068,21 @@ class _StaffProfileScreenState extends ConsumerState<StaffProfileScreen> {
                   icon: Icons.apps_outlined,
                   title: 'Quick Actions',
                   children: [
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 4,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.85,
-                      children: _isSelf
+                    LayoutBuilder(builder: (context, constraints) {
+                      final textScale =
+                          MediaQuery.textScalerOf(context).scale(1);
+                      final cols = constraints.maxWidth < 340 ? 2 : 4;
+                      final ratio = cols == 2
+                          ? (textScale > 1.2 ? 1.15 : 1.35)
+                          : (textScale > 1.2 ? 0.72 : 0.85);
+                      return GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: cols,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: ratio,
+                        children: _isSelf
                           ? [
                               _QAButton(
                                 icon: Icons.medical_services,
@@ -1132,7 +1139,8 @@ class _StaffProfileScreenState extends ConsumerState<StaffProfileScreen> {
                                       .push('/salary?staffId=${profile['id']}'),
                                 ),
                             ],
-                    ),
+                      );
+                    }),
                   ],
                 ),
               ],
@@ -1236,14 +1244,16 @@ class _StaffProfileScreenState extends ConsumerState<StaffProfileScreen> {
               style: const TextStyle(
                   fontSize: 13, color: AppColors.textSecondary)),
         ),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 3,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.9,
-          children: [
+        LayoutBuilder(builder: (context, constraints) {
+          final cols = constraints.maxWidth < 360 ? 2 : 3;
+          return GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: cols,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: cols == 2 ? 1.75 : 1.9,
+            children: [
             _SalaryStat(
                 label: 'Base',
                 value:
@@ -1271,7 +1281,8 @@ class _StaffProfileScreenState extends ConsumerState<StaffProfileScreen> {
                 color: const Color(0xFF10B981),
                 bold: true),
           ],
-        ),
+        );
+        }),
       ],
     );
   }

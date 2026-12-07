@@ -8,6 +8,7 @@ import '../../services/visit_service.dart';
 import '../../services/doctor_service.dart';
 import '../../services/supervisor_service.dart';
 import '../../services/product_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class VisitEditScreen extends StatefulWidget {
   final Map<String, dynamic> visit;
@@ -690,8 +691,10 @@ class _VisitEditScreenState extends State<VisitEditScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+          : AppPageContent(
+              maxWidth: 840,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -871,6 +874,7 @@ class _VisitEditScreenState extends State<VisitEditScreen> {
                   ),
                   SizedBox(height: MediaQuery.of(context).padding.bottom + 120),
                 ],
+              ),
               ),
             ),
     );

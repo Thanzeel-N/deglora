@@ -2963,27 +2963,40 @@ class ExpenseCategoryViewSet(viewsets.ModelViewSet):
 
 # ─── EXPENSE CLAIMS ──────────────────────────────────────────────────────────
 
-@api_view(['GET'])
-@permission_classes([permissions.IsAuthenticated])
-def expense_claim_list(request):
-    """Personal expense area: only owners can list other staff's claims."""
+def _filter_expense_claims(request, qs, *, apply_status=True):
+    """Apply user scope, status, staff, date/month/year, and category filters."""
     user = request.user
-    qs = ExpenseClaim.objects.select_related('staff').prefetch_related('items__category')
-
-    if user.role == 'owner':
-        pass
-    else:
+    if user.role != 'owner':
         qs = qs.filter(staff=user)
 
-    status_filter = request.query_params.get('status')
-    if status_filter and status_filter != 'all':
-        if status_filter not in ('pending', 'approved', 'rejected'):
-            return Response({'detail': 'Invalid expense status.'}, status=400)
-        qs = qs.filter(status=status_filter)
+    if apply_status:
+        status_filter = request.query_params.get('status')
+        if status_filter and status_filter != 'all':
+            if status_filter not in ('pending', 'approved', 'rejected'):
+                return None, None, Response({'detail': 'Invalid expense status.'}, status=400)
+            qs = qs.filter(status=status_filter)
 
     staff_id = request.query_params.get('staff_id')
     if staff_id:
-        qs = qs.filter(staff_id=staff_id)
+        try:
+            qs = qs.filter(staff_id=int(staff_id))
+        except (ValueError, TypeError):
+            return None, None, Response({'detail': 'Invalid staff filter.'}, status=400)
+
+    date_param = request.query_params.get('date')
+    if date_param:
+        try:
+            qs = qs.filter(date=datetime.strptime(date_param, '%Y-%m-%d').date())
+        except ValueError:
+            return None, None, Response({'detail': 'Invalid expense date.'}, status=400)
+
+    for param, lookup in (('date_from', 'date__gte'), ('date_to', 'date__lte')):
+        raw = request.query_params.get(param)
+        if raw:
+            try:
+                qs = qs.filter(**{lookup: datetime.strptime(raw, '%Y-%m-%d').date()})
+            except ValueError:
+                return None, None, Response({'detail': 'Invalid expense date range.'}, status=400)
 
     try:
         for key, maximum in (('month', 12), ('year', 9999)):
@@ -2994,7 +3007,28 @@ def expense_claim_list(request):
                     raise ValueError()
                 qs = qs.filter(**{'date__' + key: number})
     except (ValueError, TypeError):
-        return Response({'detail': 'Invalid expense month or year.'}, status=400)
+        return None, None, Response({'detail': 'Invalid expense month or year.'}, status=400)
+
+    cat_id = None
+    cat_param = request.query_params.get('category_id')
+    if cat_param:
+        try:
+            cat_id = int(cat_param)
+        except (ValueError, TypeError):
+            return None, None, Response({'detail': 'Invalid expense category.'}, status=400)
+        qs = qs.filter(items__category_id=cat_id).distinct()
+
+    return qs, cat_id, None
+
+
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def expense_claim_list(request):
+    """Personal expense area: only owners can list other staff's claims."""
+    qs = ExpenseClaim.objects.select_related('staff').prefetch_related('items__category')
+    qs, _, err = _filter_expense_claims(request, qs, apply_status=True)
+    if err is not None:
+        return err
 
     # Pending claims require action, so keep them above completed claims
     # regardless of claim date. Within each group, show newest claims first.
@@ -3349,6 +3383,7 @@ def owner_update_staff(request, staff_id):
                       'sup_can_view_salary', 'sup_can_view_bank_account',
                       'sup_can_view_attendance', 'sup_can_view_expenses',
                       'sup_can_edit_profile', 'sup_can_view_samples',
+                      'sup_can_approve_samples',
                       'employee_id', 'designation', 'staff_type', 'shift',
                       'sample_request_day', 'is_expense_enabled', 'handover_sources']
     serializer = UserSerializer(staff, data={key: request.data[key] for key in allowed_fields if key in request.data},
@@ -3392,27 +3427,21 @@ def approve_staff(request, staff_id):
 @permission_classes([permissions.IsAuthenticated])
 def expense_summary(request):
     """GET /expense-summary/ - summary cards data for expense list page."""
-    user = request.user
-    qs = ExpenseClaim.objects.all()
-    if user.role == 'owner':
-        pass
+    qs, cat_id, err = _filter_expense_claims(
+        request, ExpenseClaim.objects.all(), apply_status=False
+    )
+    if err is not None:
+        return err
+
+    if cat_id is not None:
+        items_qs = ExpenseItem.objects.filter(claim__in=qs, category_id=cat_id)
+        approved_total = items_qs.filter(claim__status='approved').aggregate(s=Sum('calculated_amount'))['s'] or Decimal('0')
+        pending_total = items_qs.filter(claim__status='pending').aggregate(s=Sum('calculated_amount'))['s'] or Decimal('0')
+        rejected_total = items_qs.filter(claim__status='rejected').aggregate(s=Sum('calculated_amount'))['s'] or Decimal('0')
     else:
-        qs = qs.filter(staff=user)
-
-    staff_id = request.query_params.get('staff_id')
-    if staff_id:
-        qs = qs.filter(staff_id=staff_id)
-
-    month_param = request.query_params.get('month')
-    if month_param:
-        qs = qs.filter(date__month=int(month_param))
-    year_param = request.query_params.get('year')
-    if year_param:
-        qs = qs.filter(date__year=int(year_param))
-
-    approved_total = qs.filter(status='approved').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
-    pending_total = qs.filter(status='pending').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
-    rejected_total = qs.filter(status='rejected').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
+        approved_total = qs.filter(status='approved').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
+        pending_total = qs.filter(status='pending').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
+        rejected_total = qs.filter(status='rejected').aggregate(s=Sum('total_amount'))['s'] or Decimal('0')
     rejected_count = qs.filter(status='rejected').count()
     total_claims = qs.count()
     total_amount = approved_total + pending_total + rejected_total

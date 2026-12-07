@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../services/hospital_service.dart';
+import '../../widgets/app_page_content.dart';
 
 class HospitalListScreen extends StatefulWidget {
   const HospitalListScreen({super.key});
@@ -121,7 +122,9 @@ class _HospitalListScreenState extends State<HospitalListScreen> {
           ),
         ],
       ),
-      body: Column(children: [
+      body: AppPageContent(
+        maxWidth: 960,
+        child: Column(children: [
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -189,6 +192,7 @@ class _HospitalListScreenState extends State<HospitalListScreen> {
                     ),
         ),
       ]),
+      ),
     );
   }
 }

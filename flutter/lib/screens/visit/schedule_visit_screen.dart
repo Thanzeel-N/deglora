@@ -8,6 +8,7 @@ import '../../services/doctor_service.dart';
 import '../../services/hospital_service.dart';
 import '../../services/visit_service.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_page_content.dart';
 
 class ScheduleVisitScreen extends ConsumerStatefulWidget {
   final int? doctorId;
@@ -167,8 +168,10 @@ class _ScheduleVisitScreenState extends ConsumerState<ScheduleVisitScreen> {
       appBar: AppBar(title: const Text('Schedule Visit')),
       body: _initializing
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+          : AppPageContent(
+              maxWidth: 760,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -409,6 +412,7 @@ class _ScheduleVisitScreenState extends ConsumerState<ScheduleVisitScreen> {
                   ),
                   const SizedBox(height: 40),
                 ],
+              ),
               ),
             ),
     );
